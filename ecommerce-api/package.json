@@ -1,0 +1,18 @@
+{
+    "name": "ecommerce-api",
+    "version": "1.0.0",
+    "description": "API Node.js com Express e Sequelize para ecommerce",
+    "main": "index.js",
+    "scripts": {
+      "start": "node index.js",
+      "dev": "nodemon index.js"
+    },
+    "dependencies": {
+      "express": "^4.18.2",
+      "sequelize": "^6.32.1",
+      "mysql2": "^3.6.0"
+    },
+    "devDependencies": {
+      "nodemon": "^3.0.1"
+    }
+  }

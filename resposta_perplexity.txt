@@ -1,0 +1,386 @@
+Segue o projeto completo em Node.js com Express e Sequelize, baseado no esquema da base de dados ecommerce que você enviou. O projeto está organizado em pastas e arquivos conforme solicitado:
+
+***
+
+## package.json
+
+```json
+{
+  "name": "ecommerce-api",
+  "version": "1.0.0",
+  "description": "API Node.js com Express e Sequelize para ecommerce",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "sequelize": "^6.32.1",
+    "mysql2": "^3.6.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}
+```
+
+***
+
+## index.js (na raiz)
+
+```js
+const express = require('express');
+const app = express();
+
+const { sequelize } = require('./models');
+
+const usuariosRoutes = require('./routes/usuarios');
+const enderecosRoutes = require('./routes/enderecos');
+const categoriasRoutes = require('./routes/categorias');
+const produtosRoutes = require('./routes/produtos');
+
+app.use(express.json());
+
+// Rotas
+app.use('/usuarios', usuariosRoutes);
+app.use('/enderecos', enderecosRoutes);
+app.use('/categorias', categoriasRoutes);
+app.use('/produtos', produtosRoutes);
+
+// Middleware de tratamento de erros
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(err.status || 500).json({ error: err.message || 'Erro Interno' });
+});
+
+// Conectar ao banco e subir servidor
+sequelize.authenticate()
+  .then(() => {
+    console.log('Conectado ao banco de dados');
+    app.listen(3000, () => {
+      console.log('Servidor rodando na porta 3000');
+    });
+  })
+  .catch(err => {
+    console.error('Erro ao conectar ao banco:', err);
+  });
+```
+
+***
+
+## models/index.js (configuração do Sequelize e definição dos modelos)
+
+```js
+const { Sequelize, DataTypes } = require('sequelize');
+
+const sequelize = new Sequelize('ecommerce', 'root', '', {
+  host: 'localhost',
+  dialect: 'mysql',
+  logging: false,
+});
+
+const Usuario = sequelize.define('Usuario', {
+  id_usuario: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
+  nome: {
+    type: DataTypes.STRING(100),
+    allowNull: false
+  },
+  email: {
+    type: DataTypes.STRING(120),
+    allowNull: false,
+    unique: true
+  },
+  senha: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+  data_cadastro: {
+    type: DataTypes.DATE,
+    defaultValue: Sequelize.NOW
+  }
+}, {
+  tableName: 'usuarios',
+  timestamps: false
+});
+
+const Endereco = sequelize.define('Endereco', {
+  id_endereco: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
+  id_usuario: {
+    type: DataTypes.INTEGER,
+    allowNull: false
+  },
+  rua: DataTypes.STRING(120),
+  numero: DataTypes.STRING(10),
+  cidade: DataTypes.STRING(80),
+  estado: DataTypes.STRING(50),
+  cep: DataTypes.STRING(15)
+}, {
+  tableName: 'enderecos',
+  timestamps: false
+});
+
+const Categoria = sequelize.define('Categoria', {
+  id_categoria: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
+  nome: {
+    type: DataTypes.STRING(100),
+    allowNull: false
+  }
+}, {
+  tableName: 'categorias',
+  timestamps: false
+});
+
+const Produto = sequelize.define('Produto', {
+  id_produto: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
+  id_categoria: {
+    type: DataTypes.INTEGER
+  },
+  nome: {
+    type: DataTypes.STRING(120),
+    allowNull: false
+  },
+  descricao: DataTypes.TEXT,
+  preco: {
+    type: DataTypes.DECIMAL(10,2),
+    allowNull: false
+  },
+  estoque: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0
+  }
+}, {
+  tableName: 'produtos',
+  timestamps: false
+});
+
+// Definir relacionamentos
+Usuario.hasMany(Endereco, { foreignKey: 'id_usuario' });
+Endereco.belongsTo(Usuario, { foreignKey: 'id_usuario' });
+
+Categoria.hasMany(Produto, { foreignKey: 'id_categoria' });
+Produto.belongsTo(Categoria, { foreignKey: 'id_categoria' });
+
+module.exports = {
+  sequelize,
+  Usuario,
+  Endereco,
+  Categoria,
+  Produto
+};
+```
+
+***
+
+## routes/usuarios.js
+
+```js
+const express = require('express');
+const router = express.Router();
+const { Usuario } = require('../models');
+
+// Insert
+router.post('/', async (req, res, next) => {
+  try {
+    const usuario = await Usuario.create(req.body);
+    res.json(usuario);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Select all
+router.get('/', async (req, res, next) => {
+  try {
+    const usuarios = await Usuario.findAll();
+    res.json(usuarios);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update
+router.put('/:id', async (req, res, next) => {
+  try {
+    const usuario = await Usuario.findByPk(req.params.id);
+    if (!usuario) return res.status(404).json({ error: 'Usuário não encontrado' });
+    await usuario.update(req.body);
+    res.json(usuario);
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
+```
+
+***
+
+## routes/enderecos.js
+
+```js
+const express = require('express');
+const router = express.Router();
+const { Endereco } = require('../models');
+
+// Insert
+router.post('/', async (req, res, next) => {
+  try {
+    const endereco = await Endereco.create(req.body);
+    res.json(endereco);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Select all
+router.get('/', async (req, res, next) => {
+  try {
+    const enderecos = await Endereco.findAll();
+    res.json(enderecos);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update
+router.put('/:id', async (req, res, next) => {
+  try {
+    const endereco = await Endereco.findByPk(req.params.id);
+    if (!endereco) return res.status(404).json({ error: 'Endereço não encontrado' });
+    await endereco.update(req.body);
+    res.json(endereco);
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
+```
+
+***
+
+## routes/categorias.js
+
+```js
+const express = require('express');
+const router = express.Router();
+const { Categoria } = require('../models');
+
+// Insert
+router.post('/', async (req, res, next) => {
+  try {
+    const categoria = await Categoria.create(req.body);
+    res.json(categoria);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Select all
+router.get('/', async (req, res, next) => {
+  try {
+    const categorias = await Categoria.findAll();
+    res.json(categorias);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update
+router.put('/:id', async (req, res, next) => {
+  try {
+    const categoria = await Categoria.findByPk(req.params.id);
+    if (!categoria) return res.status(404).json({ error: 'Categoria não encontrada' });
+    await categoria.update(req.body);
+    res.json(categoria);
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
+```
+
+***
+
+## routes/produtos.js
+
+```js
+const express = require('express');
+const router = express.Router();
+const { Produto } = require('../models');
+
+// Insert
+router.post('/', async (req, res, next) => {
+  try {
+    const produto = await Produto.create(req.body);
+    res.json(produto);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Select all
+router.get('/', async (req, res, next) => {
+  try {
+    const produtos = await Produto.findAll();
+    res.json(produtos);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update
+router.put('/:id', async (req, res, next) => {
+  try {
+    const produto = await Produto.findByPk(req.params.id);
+    if (!produto) return res.status(404).json({ error: 'Produto não encontrado' });
+    await produto.update(req.body);
+    res.json(produto);
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
+```
+
+***
+
+### Estrutura de pastas:
+
+```
+/ecommerce-api
+|-- index.js
+|-- package.json
+|-- /models
+|     |-- index.js
+|-- /routes
+      |-- usuarios.js
+      |-- enderecos.js
+      |-- categorias.js
+      |-- produtos.js
+```
+
+Você pode expandir adicionando o restante das tabelas seguindo o mesmo padrão.
+
+***
+
+Se desejar um arquivo .zip pronto com essa estrutura e código, por favor me avise para gerar o download.
